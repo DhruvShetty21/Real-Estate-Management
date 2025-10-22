@@ -1,13 +1,43 @@
-import mongoose from "mongoose";
+const mongoose = require('mongoose');
 
 const UserSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
-  role: { type: String, enum: ['agent','buyer'], default: 'buyer' },
-  createdAt: { type: Date, default: Date.now }
+  name: { 
+    type: String, 
+    required: [true, 'Name is required'],
+    trim: true
+  },
+  email: { 
+    type: String, 
+    required: [true, 'Email is required'], 
+    unique: true,
+    lowercase: true,
+    trim: true,
+    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+  },
+  password: { 
+    type: String, 
+    required: [true, 'Password is required'],
+    minlength: [6, 'Password must be at least 6 characters']
+  },
+  role: { 
+    type: String, 
+    enum: {
+      values: ['agent', 'buyer'],
+      message: 'Role must be either agent or buyer'
+    }, 
+    default: 'buyer' 
+  },
+  phone: {
+    type: String,
+    trim: true
+  },
+  createdAt: { 
+    type: Date, 
+    default: Date.now 
+  }
 });
-// the enum is used to ensure that the role is selected only out of the 2 options 
-// anything else will be an error 
-const user = mongoose.model('User', UserSchema);
-export default user;
+
+// Add index for better performance
+UserSchema.index({ email: 1 });
+
+module.exports = mongoose.model('User', UserSchema);

@@ -9,6 +9,7 @@ import PropertyList from './pages/PropertyList'
 import PropertyDetails from './pages/PropertyDetails'
 import AddProperty from './pages/AddProperty'
 import MortgageCalculator from './pages/MortgageCalculator'
+import Messages from './pages/Messages'
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           <Route path="/properties/:id" element={<PropertyDetails />} />
           <Route path="/add-property" element={<AddProperty />} />
           <Route path="/mortgage-calculator" element={<MortgageCalculator />} />
+          <Route path="/messages" element={<Messages />} />
         </Routes>
       </div>
     </Router>

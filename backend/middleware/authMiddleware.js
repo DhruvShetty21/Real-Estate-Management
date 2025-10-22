@@ -1,17 +1,55 @@
-// Simple JWT middleware placeholder
 const jwt = require('jsonwebtoken');
-import User from "../models/User.js";
+const User = require('../models/User');
 
 exports.protect = async (req, res, next) => {
-  // Implement token verification
-  const token = req.header('Authorization')?.replace('Bearer','');
-  if(!token) return res.status(401).json({message: 'Not authorized'});
-
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id).select('-password');
+    let token;
+
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+
+    if (!token) {
+      return res.status(401).json({ 
+        success: false,
+        message: 'Not authorized, no token provided' 
+      });
+    }
+
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      req.user = await User.findById(decoded.id).select('-password');
+      
+      if (!req.user) {
+        return res.status(401).json({ 
+          success: false,
+          message: 'User not found' 
+        });
+      }
+      
+      next();
+    } catch (jwtError) {
+      return res.status(401).json({ 
+        success: false,
+        message: 'Not authorized, token failed' 
+      });
+    }
+  } catch (error) {
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error in authentication' 
+    });
+  }
+};
+
+// Optional: Middleware to check if user is an agent
+exports.requireAgent = (req, res, next) => {
+  if (req.user && req.user.role === 'agent') {
     next();
-  } catch (err) {
-    res.status(401).json({ message: 'Token invalid' });
+  } else {
+    res.status(403).json({ 
+      success: false,
+      message: 'Access denied. Agent role required.' 
+    });
   }
 };

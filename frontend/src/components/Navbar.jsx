@@ -1,8 +1,49 @@
-import React from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import axios from 'axios'
 
 const Navbar = () => {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [user, setUser] = useState(null)
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  useEffect(() => {
+    const userData = localStorage.getItem('user')
+    if (userData) {
+      const userObj = JSON.parse(userData)
+      setUser(userObj)
+      if (userObj.role === 'agent') {
+        fetchUnreadCount()
+      }
+    }
+  }, [location])
+
+  const fetchUnreadCount = async () => {
+    try {
+      const token = localStorage.getItem('token')
+      if (token) {
+        const response = await axios.get('http://localhost:5000/api/messages/unread/count', {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        })
+        if (response.data.success) {
+          setUnreadCount(response.data.data.count)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching unread count:', error)
+    }
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    setUser(null)
+    setUnreadCount(0)
+    navigate('/')
+  }
 
   return (
     <nav style={styles.navbar}>
@@ -38,24 +79,65 @@ const Navbar = () => {
           >
             Mortgage Calculator
           </Link>
-          <Link 
-            to="/dashboard" 
-            style={{
-              ...styles.navLink,
-              ...(location.pathname === '/dashboard' && styles.activeLink)
-            }}
-          >
-            Dashboard
-          </Link>
-          <Link 
-            to="/login" 
-            style={{
-              ...styles.navLink,
-              ...(location.pathname === '/login' && styles.activeLink)
-            }}
-          >
-            Login
-          </Link>
+          
+          {user ? (
+            <>
+              <Link 
+                to="/dashboard" 
+                style={{
+                  ...styles.navLink,
+                  ...(location.pathname === '/dashboard' && styles.activeLink)
+                }}
+              >
+                Dashboard
+              </Link>
+              <Link 
+                to="/messages" 
+                style={{
+                  ...styles.navLink,
+                  ...(location.pathname === '/messages' && styles.activeLink)
+                }}
+              >
+                Messages {unreadCount > 0 && `(${unreadCount})`}
+              </Link>
+              {user.role === 'agent' && (
+                <Link 
+                  to="/add-property" 
+                  style={{
+                    ...styles.navLink,
+                    ...(location.pathname === '/add-property' && styles.activeLink)
+                  }}
+                >
+                  Add Property
+                </Link>
+              )}
+              <button onClick={handleLogout} style={styles.logoutButton}>
+                Logout
+              </button>
+              <span style={styles.userWelcome}>Hello, {user.name}</span>
+            </>
+          ) : (
+            <>
+              <Link 
+                to="/login" 
+                style={{
+                  ...styles.navLink,
+                  ...(location.pathname === '/login' && styles.activeLink)
+                }}
+              >
+                Login
+              </Link>
+              <Link 
+                to="/register" 
+                style={{
+                  ...styles.navLink,
+                  ...(location.pathname === '/register' && styles.activeLink)
+                }}
+              >
+                Register
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </nav>
@@ -84,7 +166,7 @@ const styles = {
   },
   navLinks: {
     display: 'flex',
-    gap: '2rem',
+    gap: '1rem',
     alignItems: 'center'
   },
   navLink: {
@@ -96,6 +178,20 @@ const styles = {
   },
   activeLink: {
     backgroundColor: '#34495e'
+  },
+  logoutButton: {
+    backgroundColor: 'transparent',
+    color: 'white',
+    border: '1px solid white',
+    padding: '0.5rem 1rem',
+    borderRadius: '5px',
+    cursor: 'pointer',
+    transition: 'background-color 0.3s ease'
+  },
+  userWelcome: {
+    color: 'white',
+    fontSize: '0.9rem',
+    marginLeft: '0.5rem'
   }
 }
 

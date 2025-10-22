@@ -1,37 +1,98 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
 
 const AddProperty = () => {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     price: '',
-    location: '',
+    location: {
+      address: '',
+      city: '',
+      state: '',
+      zipCode: ''
+    },
     bedrooms: '',
     bathrooms: '',
     squareFootage: '',
-    propertyType: 'house',
+    propertyType: 'apartment',
     yearBuilt: '',
-    images: []
+    amenities: []
   })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    })
+    const { name, value } = e.target
+    
+    if (name.startsWith('location.')) {
+      const locationField = name.split('.')[1]
+      setFormData({
+        ...formData,
+        location: {
+          ...formData.location,
+          [locationField]: value
+        }
+      })
+    } else {
+      setFormData({
+        ...formData,
+        [name]: value
+      })
+    }
+    
+    if (error) setError('')
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Handle property submission logic here
-    console.log('Property data:', formData)
-    alert('Property added successfully!')
+    setLoading(true)
+    setError('')
+
+    const token = localStorage.getItem('token')
+    if (!token) {
+      setError('Please login to add a property')
+      setLoading(false)
+      return
+    }
+
+    try {
+      const response = await axios.post('http://localhost:5000/api/properties', formData, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        }
+      })
+
+      console.log('Property created:', response.data)
+      alert('Property added successfully!')
+      navigate('/properties')
+    } catch (error) {
+      console.error('Error creating property:', error)
+      if (error.response) {
+        setError(error.response.data.message || 'Failed to create property')
+      } else if (error.request) {
+        setError('Cannot connect to server. Please try again later.')
+      } else {
+        setError('An unexpected error occurred')
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="container" style={styles.container}>
       <h1 style={styles.title}>Add New Property</h1>
       
+      {error && (
+        <div style={styles.error}>
+          {error}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} style={styles.form}>
         <div style={styles.formSection}>
           <h3 style={styles.sectionTitle}>Basic Information</h3>
@@ -45,6 +106,7 @@ const AddProperty = () => {
               onChange={handleChange}
               style={styles.input}
               required
+              disabled={loading}
               placeholder="e.g., Modern Apartment in Downtown"
             />
           </div>
@@ -58,35 +120,82 @@ const AddProperty = () => {
               style={styles.textarea}
               required
               rows="4"
+              disabled={loading}
               placeholder="Describe your property in detail..."
+            />
+          </div>
+
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Price *</label>
+            <input
+              type="number"
+              name="price"
+              value={formData.price}
+              onChange={handleChange}
+              style={styles.input}
+              required
+              disabled={loading}
+              placeholder="350000"
+              min="0"
+            />
+          </div>
+        </div>
+
+        <div style={styles.formSection}>
+          <h3 style={styles.sectionTitle}>Location</h3>
+          
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Address</label>
+            <input
+              type="text"
+              name="location.address"
+              value={formData.location.address}
+              onChange={handleChange}
+              style={styles.input}
+              disabled={loading}
+              placeholder="123 Main Street"
             />
           </div>
 
           <div style={styles.formRow}>
             <div style={styles.formGroup}>
-              <label style={styles.label}>Price *</label>
+              <label style={styles.label}>City *</label>
               <input
-                type="number"
-                name="price"
-                value={formData.price}
+                type="text"
+                name="location.city"
+                value={formData.location.city}
                 onChange={handleChange}
                 style={styles.input}
                 required
-                placeholder="350000"
+                disabled={loading}
+                placeholder="New York"
               />
             </div>
             <div style={styles.formGroup}>
-              <label style={styles.label}>Location *</label>
+              <label style={styles.label}>State</label>
               <input
                 type="text"
-                name="location"
-                value={formData.location}
+                name="location.state"
+                value={formData.location.state}
                 onChange={handleChange}
                 style={styles.input}
-                required
-                placeholder="New York, NY"
+                disabled={loading}
+                placeholder="NY"
               />
             </div>
+          </div>
+
+          <div style={styles.formGroup}>
+            <label style={styles.label}>ZIP Code</label>
+            <input
+              type="text"
+              name="location.zipCode"
+              value={formData.location.zipCode}
+              onChange={handleChange}
+              style={styles.input}
+              disabled={loading}
+              placeholder="10001"
+            />
           </div>
         </div>
 
@@ -103,7 +212,9 @@ const AddProperty = () => {
                 onChange={handleChange}
                 style={styles.input}
                 required
+                disabled={loading}
                 placeholder="2"
+                min="0"
               />
             </div>
             <div style={styles.formGroup}>
@@ -115,22 +226,25 @@ const AddProperty = () => {
                 onChange={handleChange}
                 style={styles.input}
                 required
+                disabled={loading}
                 placeholder="2"
+                min="0"
               />
             </div>
           </div>
 
           <div style={styles.formRow}>
             <div style={styles.formGroup}>
-              <label style={styles.label}>Square Footage *</label>
+              <label style={styles.label}>Square Footage</label>
               <input
                 type="number"
                 name="squareFootage"
                 value={formData.squareFootage}
                 onChange={handleChange}
                 style={styles.input}
-                required
+                disabled={loading}
                 placeholder="1200"
+                min="0"
               />
             </div>
             <div style={styles.formGroup}>
@@ -141,7 +255,10 @@ const AddProperty = () => {
                 value={formData.yearBuilt}
                 onChange={handleChange}
                 style={styles.input}
+                disabled={loading}
                 placeholder="2018"
+                min="1800"
+                max={new Date().getFullYear()}
               />
             </div>
           </div>
@@ -154,9 +271,10 @@ const AddProperty = () => {
               onChange={handleChange}
               style={styles.select}
               required
+              disabled={loading}
             >
-              <option value="house">House</option>
               <option value="apartment">Apartment</option>
+              <option value="house">House</option>
               <option value="condo">Condo</option>
               <option value="townhouse">Townhouse</option>
               <option value="villa">Villa</option>
@@ -164,26 +282,15 @@ const AddProperty = () => {
           </div>
         </div>
 
-        <div style={styles.formSection}>
-          <h3 style={styles.sectionTitle}>Images</h3>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Property Images</label>
-            <input
-              type="file"
-              multiple
-              accept="image/*"
-              style={styles.fileInput}
-              onChange={(e) => {
-                // Handle file upload logic here
-                console.log('Files:', e.target.files)
-              }}
-            />
-            <p style={styles.helpText}>Upload high-quality images of your property (max 10 images)</p>
-          </div>
-        </div>
-
-        <button type="submit" style={styles.submitButton}>
-          Add Property
+        <button 
+          type="submit" 
+          style={{
+            ...styles.submitButton,
+            ...(loading && styles.buttonDisabled)
+          }}
+          disabled={loading}
+        >
+          {loading ? 'Adding Property...' : 'Add Property'}
         </button>
       </form>
     </div>
@@ -256,18 +363,6 @@ const styles = {
     fontSize: '1rem',
     backgroundColor: 'white'
   },
-  fileInput: {
-    width: '100%',
-    padding: '0.75rem',
-    border: '1px solid #ddd',
-    borderRadius: '5px',
-    backgroundColor: '#f8f9fa'
-  },
-  helpText: {
-    fontSize: '0.9rem',
-    color: '#666',
-    marginTop: '0.5rem'
-  },
   submitButton: {
     width: '100%',
     backgroundColor: '#27ae60',
@@ -278,6 +373,18 @@ const styles = {
     fontSize: '1.1rem',
     cursor: 'pointer',
     transition: 'background-color 0.3s ease'
+  },
+  buttonDisabled: {
+    backgroundColor: '#95a5a6',
+    cursor: 'not-allowed'
+  },
+  error: {
+    backgroundColor: '#f8d7da',
+    color: '#721c24',
+    padding: '0.75rem',
+    borderRadius: '5px',
+    marginBottom: '1rem',
+    border: '1px solid #f5c6cb'
   }
 }
 

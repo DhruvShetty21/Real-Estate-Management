@@ -1,49 +1,46 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import PropertyCard from '../components/PropertyCard'
+import axios from 'axios'
 
 const PropertyList = () => {
-  const [properties] = useState([
-    {
-      id: 1,
-      title: 'Modern Apartment in Downtown',
-      price: 350000,
-      location: 'New York, NY',
-      bedrooms: 2,
-      bathrooms: 2,
-      squareFootage: 1200,
-      description: 'Beautiful modern apartment in the heart of downtown with stunning city views.',
-      image: '/apartment1.jpg'
-    },
-    {
-      id: 2,
-      title: 'Luxury Villa with Ocean View',
-      price: 1200000,
-      location: 'Miami, FL',
-      bedrooms: 4,
-      bathrooms: 3,
-      squareFootage: 2800,
-      description: 'Stunning luxury villa with panoramic ocean views and private pool.',
-      image: '/villa1.jpg'
-    },
-    {
-      id: 3,
-      title: 'Cozy Suburban Family Home',
-      price: 450000,
-      location: 'Austin, TX',
-      bedrooms: 3,
-      bathrooms: 2,
-      squareFootage: 1800,
-      description: 'Perfect family home in a quiet suburban neighborhood with great schools.',
-      image: '/house1.jpg'
-    }
-  ])
+  const [properties, setProperties] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   const [filters, setFilters] = useState({
     minPrice: '',
     maxPrice: '',
+    city: '',
+    type: '',
     bedrooms: '',
-    location: ''
+    bathrooms: ''
   })
+
+  useEffect(() => {
+    fetchProperties()
+  }, [])
+
+  const fetchProperties = async () => {
+    try {
+      setLoading(true)
+      const response = await axios.get('http://localhost:5000/api/properties')
+      
+      // Handle both response formats
+      if (response.data.data) {
+        setProperties(response.data.data)
+      } else if (Array.isArray(response.data)) {
+        setProperties(response.data)
+      } else {
+        setProperties([])
+      }
+    } catch (error) {
+      console.error('Error fetching properties:', error)
+      setError('Failed to load properties. Please try again later.')
+      setProperties([])
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleFilterChange = (e) => {
     setFilters({
@@ -52,16 +49,68 @@ const PropertyList = () => {
     })
   }
 
+  const applyFilters = async () => {
+    try {
+      setLoading(true)
+      const queryParams = new URLSearchParams()
+      
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value) queryParams.append(key, value)
+      })
+
+      const response = await axios.get(`http://localhost:5000/api/properties?${queryParams}`)
+      
+      if (response.data.data) {
+        setProperties(response.data.data)
+      } else if (Array.isArray(response.data)) {
+        setProperties(response.data)
+      } else {
+        setProperties([])
+      }
+    } catch (error) {
+      console.error('Error filtering properties:', error)
+      setError('Failed to apply filters')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const clearFilters = () => {
+    setFilters({
+      minPrice: '',
+      maxPrice: '',
+      city: '',
+      type: '',
+      bedrooms: '',
+      bathrooms: ''
+    })
+    fetchProperties()
+  }
+
+  if (loading) {
+    return (
+      <div style={styles.loading}>
+        <div>Loading properties...</div>
+      </div>
+    )
+  }
+
   return (
     <div className="container" style={styles.container}>
       <h1 style={styles.title}>Properties for Sale</h1>
       
+      {error && (
+        <div style={styles.error}>
+          {error}
+        </div>
+      )}
+      
       {/* Filters */}
       <div style={styles.filters}>
-        <h3>Filters</h3>
+        <h3 style={styles.filterTitle}>Find Your Perfect Home</h3>
         <div style={styles.filterGrid}>
           <div style={styles.filterGroup}>
-            <label>Min Price</label>
+            <label style={styles.filterLabel}>Min Price</label>
             <input
               type="number"
               name="minPrice"
@@ -72,7 +121,7 @@ const PropertyList = () => {
             />
           </div>
           <div style={styles.filterGroup}>
-            <label>Max Price</label>
+            <label style={styles.filterLabel}>Max Price</label>
             <input
               type="number"
               name="maxPrice"
@@ -83,7 +132,34 @@ const PropertyList = () => {
             />
           </div>
           <div style={styles.filterGroup}>
-            <label>Bedrooms</label>
+            <label style={styles.filterLabel}>City</label>
+            <input
+              type="text"
+              name="city"
+              value={filters.city}
+              onChange={handleFilterChange}
+              style={styles.filterInput}
+              placeholder="Enter city"
+            />
+          </div>
+          <div style={styles.filterGroup}>
+            <label style={styles.filterLabel}>Type</label>
+            <select
+              name="type"
+              value={filters.type}
+              onChange={handleFilterChange}
+              style={styles.filterInput}
+            >
+              <option value="">All Types</option>
+              <option value="house">House</option>
+              <option value="apartment">Apartment</option>
+              <option value="condo">Condo</option>
+              <option value="townhouse">Townhouse</option>
+              <option value="villa">Villa</option>
+            </select>
+          </div>
+          <div style={styles.filterGroup}>
+            <label style={styles.filterLabel}>Bedrooms</label>
             <select
               name="bedrooms"
               value={filters.bedrooms}
@@ -98,25 +174,51 @@ const PropertyList = () => {
             </select>
           </div>
           <div style={styles.filterGroup}>
-            <label>Location</label>
-            <input
-              type="text"
-              name="location"
-              value={filters.location}
+            <label style={styles.filterLabel}>Bathrooms</label>
+            <select
+              name="bathrooms"
+              value={filters.bathrooms}
               onChange={handleFilterChange}
               style={styles.filterInput}
-              placeholder="City, State"
-            />
+            >
+              <option value="">Any</option>
+              <option value="1">1+</option>
+              <option value="2">2+</option>
+              <option value="3">3+</option>
+            </select>
           </div>
+        </div>
+        <div style={styles.filterActions}>
+          <button onClick={applyFilters} style={styles.applyButton}>
+            Apply Filters
+          </button>
+          <button onClick={clearFilters} style={styles.clearButton}>
+            Clear Filters
+          </button>
         </div>
       </div>
 
       {/* Property Grid */}
-      <div style={styles.propertyGrid}>
-        {properties.map(property => (
-          <PropertyCard key={property.id} property={property} />
-        ))}
-      </div>
+      {properties.length > 0 ? (
+        <>
+          <div style={styles.resultsInfo}>
+            Found {properties.length} propert{properties.length === 1 ? 'y' : 'ies'}
+          </div>
+          <div style={styles.propertyGrid}>
+            {properties.map(property => (
+              <PropertyCard key={property._id || property.id} property={property} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <div style={styles.noProperties}>
+          <h3>No properties found</h3>
+          <p>Try adjusting your filters or check back later for new listings.</p>
+          <button onClick={clearFilters} style={styles.clearButton}>
+            Show All Properties
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -131,6 +233,21 @@ const styles = {
     color: '#2c3e50',
     textAlign: 'center'
   },
+  loading: {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: '50vh',
+    fontSize: '1.2rem'
+  },
+  error: {
+    backgroundColor: '#f8d7da',
+    color: '#721c24',
+    padding: '1rem',
+    borderRadius: '5px',
+    marginBottom: '2rem',
+    textAlign: 'center'
+  },
   filters: {
     backgroundColor: 'white',
     padding: '1.5rem',
@@ -138,15 +255,24 @@ const styles = {
     boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
     marginBottom: '2rem'
   },
+  filterTitle: {
+    marginBottom: '1rem',
+    color: '#2c3e50'
+  },
   filterGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
     gap: '1rem',
-    marginTop: '1rem'
+    marginBottom: '1rem'
   },
   filterGroup: {
     display: 'flex',
     flexDirection: 'column'
+  },
+  filterLabel: {
+    marginBottom: '0.5rem',
+    fontWeight: 'bold',
+    color: '#34495e'
   },
   filterInput: {
     padding: '0.5rem',
@@ -154,10 +280,45 @@ const styles = {
     borderRadius: '5px',
     fontSize: '1rem'
   },
+  filterActions: {
+    display: 'flex',
+    gap: '1rem',
+    justifyContent: 'center'
+  },
+  applyButton: {
+    backgroundColor: '#3498db',
+    color: 'white',
+    padding: '0.75rem 1.5rem',
+    border: 'none',
+    borderRadius: '5px',
+    cursor: 'pointer',
+    fontSize: '1rem'
+  },
+  clearButton: {
+    backgroundColor: '#95a5a6',
+    color: 'white',
+    padding: '0.75rem 1.5rem',
+    border: 'none',
+    borderRadius: '5px',
+    cursor: 'pointer',
+    fontSize: '1rem'
+  },
+  resultsInfo: {
+    marginBottom: '1rem',
+    color: '#7f8c8d',
+    fontSize: '1.1rem'
+  },
   propertyGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
     gap: '2rem'
+  },
+  noProperties: {
+    textAlign: 'center',
+    padding: '3rem',
+    backgroundColor: 'white',
+    borderRadius: '10px',
+    boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
   }
 }
 

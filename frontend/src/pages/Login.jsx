@@ -1,29 +1,72 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import axios from 'axios'
 
 const Login = () => {
   const [formData, setFormData] = useState({
     email: '',
     password: ''
   })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
     })
+    if (error) setError('')
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Handle login logic here
-    console.log('Login data:', formData)
+    setLoading(true)
+    setError('')
+
+    try {
+      const response = await axios.post('http://localhost:5000/api/auth/login', formData, {
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      })
+
+      console.log('Login response:', response.data)
+
+      if (response.data.success) {
+        // Store token and user data
+        localStorage.setItem('token', response.data.token)
+        localStorage.setItem('user', JSON.stringify(response.data.user))
+        
+        // Redirect to dashboard
+        navigate('/dashboard')
+      }
+    } catch (error) {
+      console.error('Login error:', error)
+      
+      if (error.response) {
+        setError(error.response.data.message || 'Login failed')
+      } else if (error.request) {
+        setError('Cannot connect to server. Please check if backend is running.')
+      } else {
+        setError('An unexpected error occurred')
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div style={styles.container}>
       <div style={styles.card}>
         <h2 style={styles.title}>Login to Your Account</h2>
+        
+        {error && (
+          <div style={styles.error}>
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.formGroup}>
             <label style={styles.label}>Email</label>
@@ -34,6 +77,8 @@ const Login = () => {
               onChange={handleChange}
               style={styles.input}
               required
+              disabled={loading}
+              placeholder="Enter your email"
             />
           </div>
           <div style={styles.formGroup}>
@@ -45,10 +90,19 @@ const Login = () => {
               onChange={handleChange}
               style={styles.input}
               required
+              disabled={loading}
+              placeholder="Enter your password"
             />
           </div>
-          <button type="submit" style={styles.button}>
-            Login
+          <button 
+            type="submit" 
+            style={{
+              ...styles.button,
+              ...(loading && styles.buttonDisabled)
+            }}
+            disabled={loading}
+          >
+            {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
         <p style={styles.signupText}>
@@ -113,6 +167,10 @@ const styles = {
     cursor: 'pointer',
     transition: 'background-color 0.3s ease'
   },
+  buttonDisabled: {
+    backgroundColor: '#95a5a6',
+    cursor: 'not-allowed'
+  },
   signupText: {
     textAlign: 'center',
     marginTop: '1.5rem',
@@ -121,6 +179,14 @@ const styles = {
   link: {
     color: '#3498db',
     textDecoration: 'none'
+  },
+  error: {
+    backgroundColor: '#f8d7da',
+    color: '#721c24',
+    padding: '0.75rem',
+    borderRadius: '5px',
+    marginBottom: '1rem',
+    border: '1px solid #f5c6cb'
   }
 }
 
