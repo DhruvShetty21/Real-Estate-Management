@@ -41,7 +41,18 @@ const PropertySchema = new mongoose.Schema({
   squareFootage: Number,
   yearBuilt: Number,
   amenities: [String],
-  images: [String],
+  images: [{
+    url: String,
+    caption: String,
+    isPrimary: {
+      type: Boolean,
+      default: false
+    },
+    uploadedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
   listedBy: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'User',

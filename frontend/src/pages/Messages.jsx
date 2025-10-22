@@ -118,6 +118,40 @@ const Messages = () => {
     })
   }
 
+  const renderAttachments = (message) => {
+  if (!message.attachments || message.attachments.length === 0) return null;
+
+  return (
+    <div style={attachmentStyles.attachmentsSection}>
+      <strong>Attachments:</strong>
+      <div style={attachmentStyles.attachmentsList}>
+        {message.attachments.map((attachment, index) => (
+          <div key={index} style={attachmentStyles.attachmentItem}>
+            {attachment.fileType?.startsWith('image/') ? (
+              <img 
+                src={`http://localhost:5000${attachment.url}`}
+                alt={attachment.filename}
+                style={attachmentStyles.attachmentImage}
+                onError={(e) => {
+                  e.target.style.display = 'none';
+                }}
+              />
+            ) : null}
+            <a 
+              href={`http://localhost:5000${attachment.url}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={attachmentStyles.attachmentLink}
+            >
+              📎 {attachment.filename}
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
   const getStatusBadge = (status) => {
     const statusColors = {
       unread: '#e74c3c',
@@ -254,6 +288,7 @@ const Messages = () => {
                       <strong>Preferred Tour Time:</strong> {selectedMessage.preferredTime}
                     </p>
                   )}
+                  {renderAttachments(selectedMessage)}
                 </div>
               </div>
 
@@ -479,6 +514,35 @@ const styles = {
     height: '100%',
     color: '#7f8c8d',
     fontSize: '1.1rem'
+  },
+
+  attachmentsSection: {
+    margin: '1rem 0',
+    padding: '1rem',
+    backgroundColor: '#f8f9fa',
+    borderRadius: '5px',
+    border: '1px solid #e9ecef'
+  },
+  attachmentsList: {
+    marginTop: '0.5rem'
+  },
+  attachmentItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    padding: '0.5rem 0',
+    borderBottom: '1px solid #dee2e6'
+  },
+  attachmentImage: {
+    width: '50px',
+    height: '50px',
+    objectFit: 'cover',
+    borderRadius: '5px'
+  },
+  attachmentLink: {
+    color: '#3498db',
+    textDecoration: 'none',
+    fontSize: '0.9rem'
   }
 }
 

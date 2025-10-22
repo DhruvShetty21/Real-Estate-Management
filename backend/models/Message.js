@@ -18,7 +18,7 @@ const MessageSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['contact', 'tour_request', 'general', 'appointment'],
+    enum: ['contact', 'tour_request', 'general', 'appointment', 'inquiry', 'follow_up'],
     default: 'contact'
   },
   subject: {
@@ -34,13 +34,27 @@ const MessageSchema = new mongoose.Schema({
   preferredTime: String,
   status: {
     type: String,
-    enum: ['unread', 'read', 'replied', 'archived'],
+    enum: ['unread', 'read', 'replied', 'archived', 'urgent'],
     default: 'unread'
+  },
+  priority: {
+    type: String,
+    enum: ['low', 'normal', 'high'],
+    default: 'normal'
   },
   relatedAppointment: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Appointment'
   },
+  attachments: [{
+    filename: String,
+    url: String,
+    fileType: String,
+    uploadedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
   isDeleted: {
     type: Boolean,
     default: false
@@ -66,5 +80,7 @@ MessageSchema.index({ receiver: 1, status: 1 });
 MessageSchema.index({ sender: 1 });
 MessageSchema.index({ property: 1 });
 MessageSchema.index({ type: 1 });
+MessageSchema.index({ priority: 1 });
+MessageSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('Message', MessageSchema);

@@ -11,6 +11,7 @@ const PropertyDetails = () => {
   const [user, setUser] = useState(null)
   const [showContactForm, setShowContactForm] = useState(false)
   const [showScheduleForm, setShowScheduleForm] = useState(false)
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [contactForm, setContactForm] = useState({
     name: '',
     email: '',
@@ -61,6 +62,25 @@ const PropertyDetails = () => {
       setLoading(false)
     }
   }
+
+  // Get images properly - handle both string and object formats
+  const images = property?.images || [];
+  const mainImage = images.length > 0 ? 
+    (typeof images[selectedImageIndex] === 'string' ? images[selectedImageIndex] : images[selectedImageIndex]?.url) : 
+    '/placeholder-property.jpg';
+
+  const nextImage = () => {
+    if (images.length > 1) {
+      setSelectedImageIndex((prev) => (prev + 1) % images.length);
+    }
+  };
+
+  const prevImage = () => {
+    if (images.length > 1) {
+      setSelectedImageIndex((prev) => (prev - 1 + images.length) % images.length);
+    }
+  };
+
 
   const handleContactSubmit = async (e) => {
     e.preventDefault()
@@ -286,25 +306,51 @@ const PropertyDetails = () => {
         <p style={styles.price}>${property.price?.toLocaleString()}</p>
       </div>
 
-      <div style={styles.content}>
-        {/* Images */}
+       <div style={styles.content}>
+        {/* Enhanced Image Section */}
         <div style={styles.imageSection}>
-          <img 
-            src={property.images && property.images.length > 0 ? property.images[0] : '/placeholder-property.jpg'} 
-            alt={property.title}
-            style={styles.mainImage}
-            onError={(e) => {
-              e.target.src = '/placeholder-property.jpg'
-            }}
-          />
-          {property.images && property.images.length > 1 && (
+          <div style={styles.mainImageContainer}>
+            <img 
+              src={mainImage}
+              alt={property?.title}
+              style={styles.mainImage}
+              onError={(e) => {
+                e.target.src = '/placeholder-property.jpg'
+              }}
+            />
+            {images.length > 1 && (
+              <>
+                <button 
+                  style={styles.imageNavButtonLeft}
+                  onClick={prevImage}
+                >
+                  ‹
+                </button>
+                <button 
+                  style={styles.imageNavButtonRight}
+                  onClick={nextImage}
+                >
+                  ›
+                </button>
+                <div style={styles.imageCounter}>
+                  {selectedImageIndex + 1} / {images.length}
+                </div>
+              </>
+            )}
+          </div>
+          
+          {images.length > 1 && (
             <div style={styles.thumbnailGrid}>
-              {property.images.slice(1, 4).map((image, index) => (
+              {images.map((image, index) => (
                 <img 
                   key={index}
-                  src={image} 
-                  alt={`${property.title} ${index + 2}`}
-                  style={styles.thumbnail}
+                  src={typeof image === 'string' ? image : image.url}
+                  alt={`${property?.title} ${index + 1}`}
+                  style={{
+                    ...styles.thumbnail,
+                    ...(selectedImageIndex === index && styles.selectedThumbnail)
+                  }}
+                  onClick={() => setSelectedImageIndex(index)}
                   onError={(e) => {
                     e.target.src = '/placeholder-property.jpg'
                   }}
@@ -313,6 +359,8 @@ const PropertyDetails = () => {
             </div>
           )}
         </div>
+          
+        
 
         {/* Details */}
         <div style={styles.detailsSection}>
@@ -556,6 +604,59 @@ const PropertyDetails = () => {
 
 // ... (styles remain exactly the same as your original)
 const styles = {
+
+  mainImageContainer: {
+    position: 'relative',
+    marginBottom: '1rem'
+  },
+  imageNavButtonLeft: {
+    position: 'absolute',
+    left: '10px',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '50%',
+    width: '40px',
+    height: '40px',
+    cursor: 'pointer',
+    fontSize: '18px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  imageNavButtonRight: {
+    position: 'absolute',
+    right: '10px',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '50%',
+    width: '40px',
+    height: '40px',
+    cursor: 'pointer',
+    fontSize: '18px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  imageCounter: {
+    position: 'absolute',
+    bottom: '10px',
+    right: '10px',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    color: 'white',
+    padding: '0.5rem 1rem',
+    borderRadius: '20px',
+    fontSize: '0.9rem'
+  },
+  selectedThumbnail: {
+    border: '3px solid #3498db'
+  },
+
   container: {
     padding: '2rem 0',
     maxWidth: '1200px'
