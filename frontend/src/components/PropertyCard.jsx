@@ -1,11 +1,12 @@
-// PropertyCard.jsx - Premium Redesign with Fixed Image Handling
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-const PropertyCard = ({ property }) => {
+const PropertyCard = ({ property, showDeleteButton = true, onDelete, deleteLoading = false }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   
   // Handle missing or null values
   const title = property.title || 'Luxury Property'
@@ -17,25 +18,19 @@ const PropertyCard = ({ property }) => {
   const squareFootage = property.squareFootage ? `${property.squareFootage.toLocaleString()} sq ft` : null
   const propertyType = property.type?.charAt(0).toUpperCase() + property.type?.slice(1) || 'Luxury Home'
 
-  // Enhanced image handling function
-  // In your PropertyCard.jsx, update the getImageUrl function:
-
-const getImageUrl = (image) => {
-  if (!image) return '/placeholder-property.jpg';
-  
-  if (typeof image === 'string') {
-    return image;
-  }
-  
-  if (image.url) {
-    // Firebase URLs are already full URLs, no need to modify
-    return image.url;
-  }
-  
-  return '/placeholder-property.jpg';
-};
-
-// The rest of the PropertyCard component remains the same
+  const getImageUrl = (image) => {
+    if (!image) return '/placeholder-property.jpg';
+    
+    if (typeof image === 'string') {
+      return image;
+    }
+    
+    if (image.url) {
+      return image.url;
+    }
+    
+    return '/placeholder-property.jpg';
+  };
 
   // Get images array with proper URL handling
   const images = property.images || [];
@@ -78,6 +73,43 @@ const getImageUrl = (image) => {
     };
     return colors[type] || '#667eea';
   };
+
+  const handleDeleteClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    console.log('Delete button clicked for property:', property._id);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+  console.log('🟡 STEP 1: confirmDelete called for property:', property._id);
+  console.log('🟡 onDelete function exists:', !!onDelete);
+  
+  setIsDeleting(true);
+  try {
+    if (onDelete) {
+      console.log('🟡 STEP 2: Calling onDelete with ID:', property._id);
+      await onDelete(property._id);
+      console.log('🟢 STEP 3: onDelete completed successfully');
+    } else {
+      console.error('🔴 onDelete function is not provided');
+      alert('Delete function not available');
+    }
+  } catch (error) {
+    console.error('🔴 Error in confirmDelete:', error);
+    alert('Failed to delete property. Please try again.');
+  } finally {
+    setIsDeleting(false);
+    setShowDeleteConfirm(false);
+  }
+};
+
+  const cancelDelete = () => {
+    setShowDeleteConfirm(false);
+  };
+
+  // Combined loading state from both local and parent
+  const isLoading = isDeleting || deleteLoading;
 
   return (
     <div 
@@ -146,6 +178,37 @@ const getImageUrl = (image) => {
             </button>
           </>
         )}
+
+        {/* Action Buttons Overlay */}
+        <div style={{
+          ...styles.actionOverlay,
+          opacity: isHovered ? 1 : 0,
+          transform: isHovered ? 'translateY(0)' : 'translateY(10px)'
+        }}>
+          {/* Edit Button - Always Visible for Property Management */}
+          <Link 
+            to={`/edit-property/${property._id}`} 
+            style={styles.editOverlayButton}
+            onClick={(e) => e.stopPropagation()}
+          >
+            ✏️ Edit
+          </Link>
+          
+          {/* Delete Button - Only when showDeleteButton is true */}
+          {showDeleteButton && (
+            <button 
+              style={{
+                ...styles.deleteOverlayButton,
+                opacity: isLoading ? 0.7 : 1
+              }}
+              onClick={handleDeleteClick}
+              disabled={isLoading}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              {isLoading ? '⏳ Deleting...' : '🗑️ Delete'}
+            </button>
+          )}
+        </div>
 
         {/* Quick Actions Overlay */}
         <div style={{
@@ -247,16 +310,18 @@ const getImageUrl = (image) => {
             )}
           </div>
           
-          <Link 
-            to={`/properties/${property._id}`} 
-            style={{
-              ...styles.ctaButton,
-              transform: isHovered ? 'translateY(0)' : 'translateY(5px)'
-            }}
-          >
-            <span>View Details</span>
-            <div style={styles.ctaArrow}>→</div>
-          </Link>
+          <div style={styles.actionButtons}>
+            <Link 
+              to={`/properties/${property._id}`} 
+              style={{
+                ...styles.ctaButton,
+                transform: isHovered ? 'translateY(0)' : 'translateY(5px)'
+              }}
+            >
+              <span>View Details</span>
+              <div style={styles.ctaArrow}>→</div>
+            </Link>
+          </div>
         </div>
 
         {/* Status Indicator */}
@@ -279,31 +344,62 @@ const getImageUrl = (image) => {
         ...styles.hoverBorder,
         opacity: isHovered ? 1 : 0
       }}></div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <div style={styles.modalIcon}>🗑️</div>
+            <h3 style={styles.modalTitle}>Delete Property</h3>
+            <p style={styles.modalText}>
+              Are you sure you want to delete "<strong>{title}</strong>"? 
+              This action cannot be undone.
+            </p>
+            <div style={styles.modalActions}>
+              <button 
+                onClick={confirmDelete} 
+                style={{
+                  ...styles.confirmDeleteButton,
+                  ...(isLoading && styles.buttonDisabled)
+                }}
+                disabled={isLoading}
+              >
+                {isLoading ? '⏳ Deleting...' : 'Yes, Delete'}
+              </button>
+              <button 
+                onClick={cancelDelete} 
+                style={styles.modalCancelButton}
+                disabled={isLoading}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
-// ... styles object remains exactly the same as in your original file ...
 const styles = {
   card: {
     position: 'relative',
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-    backdropFilter: 'blur(20px)',
-    borderRadius: '24px',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
+    backgroundColor: '#ffffff',
+    borderRadius: '20px',
+    border: '1px solid #e8ecef',
     overflow: 'hidden',
-    transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
     cursor: 'pointer',
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   },
   imageContainer: {
     position: 'relative',
     overflow: 'hidden',
-    height: '280px',
-    borderRadius: '20px 20px 0 0',
+    height: '260px',
   },
   imageWrapper: {
     position: 'relative',
@@ -323,7 +419,7 @@ const styles = {
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: '#f8f9fa',
     animation: 'pulse 2s infinite',
   },
   imageOverlay: {
@@ -332,7 +428,7 @@ const styles = {
     left: 0,
     right: 0,
     height: '60%',
-    background: 'linear-gradient(transparent 0%, rgba(0,0,0,0.7) 100%)',
+    background: 'linear-gradient(transparent 0%, rgba(0,0,0,0.4) 100%)',
     pointerEvents: 'none',
   },
   badgeContainer: {
@@ -346,37 +442,37 @@ const styles = {
   typeBadge: {
     backgroundColor: '#667eea',
     color: 'white',
-    padding: '6px 12px',
+    padding: '8px 16px',
     borderRadius: '20px',
-    fontSize: '0.75rem',
+    fontSize: '0.8rem',
     fontWeight: '600',
-    backdropFilter: 'blur(10px)',
-    border: '1px solid rgba(255,255,255,0.2)',
+    fontFamily: 'inherit',
+    letterSpacing: '0.3px',
   },
   featuredBadge: {
-    backgroundColor: 'rgba(255, 193, 7, 0.9)',
+    backgroundColor: 'rgba(255, 193, 7, 0.95)',
     color: '#000',
-    padding: '6px 12px',
+    padding: '8px 16px',
     borderRadius: '20px',
-    fontSize: '0.75rem',
+    fontSize: '0.8rem',
     fontWeight: '600',
-    backdropFilter: 'blur(10px)',
+    fontFamily: 'inherit',
+    letterSpacing: '0.3px',
   },
   imageCounter: {
     position: 'absolute',
     top: '16px',
     right: '16px',
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
     color: 'white',
-    padding: '6px 12px',
+    padding: '8px 12px',
     borderRadius: '20px',
     fontSize: '0.8rem',
     fontWeight: '500',
-    backdropFilter: 'blur(10px)',
-    border: '1px solid rgba(255,255,255,0.2)',
+    fontFamily: 'inherit',
     display: 'flex',
     alignItems: 'center',
-    gap: '4px',
+    gap: '6px',
   },
   counterIcon: {
     fontSize: '0.7rem',
@@ -386,42 +482,86 @@ const styles = {
     left: '16px',
     top: '50%',
     transform: 'translateY(-50%)',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    color: '#2c3e50',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    color: '#2d3748',
     border: 'none',
     borderRadius: '50%',
-    width: '36px',
-    height: '36px',
+    width: '40px',
+    height: '40px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '16px',
-    fontWeight: 'bold',
+    fontSize: '18px',
+    fontWeight: '600',
     transition: 'all 0.3s ease',
-    backdropFilter: 'blur(10px)',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
   },
   navButtonRight: {
     position: 'absolute',
     right: '16px',
     top: '50%',
     transform: 'translateY(-50%)',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    color: '#2c3e50',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    color: '#2d3748',
     border: 'none',
     borderRadius: '50%',
-    width: '36px',
-    height: '36px',
+    width: '40px',
+    height: '40px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '16px',
-    fontWeight: 'bold',
+    fontSize: '18px',
+    fontWeight: '600',
     transition: 'all 0.3s ease',
-    backdropFilter: 'blur(10px)',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+  },
+  actionOverlay: {
+    position: 'absolute',
+    top: '16px',
+    left: '16px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    transition: 'all 0.3s ease',
+    zIndex: 10,
+  },
+  editOverlayButton: {
+    backgroundColor: '#3498db',
+    color: 'white',
+    border: 'none',
+    padding: '8px 16px',
+    borderRadius: '20px',
+    fontSize: '0.8rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(52, 152, 219, 0.3)',
+    transition: 'all 0.3s ease',
+    textDecoration: 'none',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    textAlign: 'center',
+  },
+  deleteOverlayButton: {
+    backgroundColor: '#e74c3c',
+    color: 'white',
+    border: 'none',
+    padding: '8px 16px',
+    borderRadius: '20px',
+    fontSize: '0.8rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(231, 76, 60, 0.3)',
+    transition: 'all 0.3s ease',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
   },
   quickActions: {
     position: 'absolute',
@@ -432,40 +572,43 @@ const styles = {
     transition: 'all 0.3s ease',
   },
   wishlistButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
     border: 'none',
     borderRadius: '50%',
-    width: '36px',
-    height: '36px',
+    width: '40px',
+    height: '40px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '14px',
+    fontSize: '16px',
     transition: 'all 0.3s ease',
-    backdropFilter: 'blur(10px)',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
   },
   shareButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
     border: 'none',
     borderRadius: '50%',
-    width: '36px',
-    height: '36px',
+    width: '40px',
+    height: '40px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '14px',
+    fontSize: '16px',
     transition: 'all 0.3s ease',
-    backdropFilter: 'blur(10px)',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
   },
   content: {
     padding: '24px',
     flex: 1,
     display: 'flex',
     flexDirection: 'column',
-    gap: '16px',
+    gap: '20px',
     position: 'relative',
+    backgroundColor: '#ffffff',
   },
   header: {
     display: 'flex',
@@ -477,103 +620,118 @@ const styles = {
     flex: 1,
   },
   title: {
-    fontSize: '1.4rem',
-    fontWeight: 'bold',
-    color: 'white',
+    fontSize: '1.5rem',
+    fontWeight: '700',
+    color: '#1a202c',
     lineHeight: '1.3',
     margin: '0 0 8px 0',
-    background: 'linear-gradient(135deg, #ffffff 0%, #a8b5db 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    backgroundClip: 'text',
+    fontFamily: 'inherit',
+    letterSpacing: '-0.2px',
   },
   location: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: '0.9rem',
+    color: '#718096',
+    fontSize: '1rem',
     display: 'flex',
     alignItems: 'center',
-    gap: '4px',
+    gap: '6px',
+    fontFamily: 'inherit',
+    fontWeight: '500',
   },
   locationIcon: {
-    fontSize: '0.8rem',
+    fontSize: '0.9rem',
   },
   priceSection: {
     textAlign: 'right',
   },
   price: {
-    fontSize: '1.5rem',
-    fontWeight: 'bold',
-    color: '#667eea',
+    fontSize: '1.6rem',
+    fontWeight: '700',
+    color: '#2d3748',
     margin: '0',
+    fontFamily: 'inherit',
+    letterSpacing: '-0.5px',
   },
   priceSubtitle: {
-    fontSize: '0.75rem',
-    color: 'rgba(255, 255, 255, 0.6)',
-    marginTop: '2px',
+    fontSize: '0.8rem',
+    color: '#718096',
+    marginTop: '4px',
+    fontFamily: 'inherit',
+    fontWeight: '500',
   },
   details: {
     display: 'flex',
-    gap: '16px',
-    padding: '16px 0',
-    borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+    gap: '20px',
+    padding: '20px 0',
+    borderTop: '1px solid #e8ecef',
+    borderBottom: '1px solid #e8ecef',
   },
   detailItem: {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: '12px',
     flex: 1,
   },
   detailIcon: {
-    fontSize: '1.2rem',
+    fontSize: '1.4rem',
     opacity: 0.8,
   },
   detailContent: {
-    
+    display: 'flex',
+    flexDirection: 'column',
   },
   detailValue: {
-    color: 'white',
-    fontSize: '1rem',
+    color: '#2d3748',
+    fontSize: '1.2rem',
     fontWeight: '600',
+    fontFamily: 'inherit',
   },
   detailLabel: {
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontSize: '0.8rem',
+    color: '#718096',
+    fontSize: '0.85rem',
     marginTop: '2px',
+    fontFamily: 'inherit',
+    fontWeight: '500',
   },
   amenities: {
-    
+    marginBottom: '8px',
   },
   amenitiesLabel: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: '0.8rem',
-    marginBottom: '8px',
+    color: '#4a5568',
+    fontSize: '0.9rem',
+    marginBottom: '12px',
+    fontFamily: 'inherit',
+    fontWeight: '600',
   },
   amenitiesList: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '6px',
+    gap: '8px',
   },
   amenityTag: {
-    backgroundColor: 'rgba(102, 126, 234, 0.2)',
-    color: '#667eea',
-    padding: '4px 8px',
+    backgroundColor: '#edf2f7',
+    color: '#4a5568',
+    padding: '6px 12px',
     borderRadius: '12px',
-    fontSize: '0.75rem',
-    border: '1px solid rgba(102, 126, 234, 0.3)',
+    fontSize: '0.8rem',
+    fontFamily: 'inherit',
+    fontWeight: '500',
+    border: '1px solid #e2e8f0',
   },
   moreTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    color: 'rgba(255, 255, 255, 0.7)',
-    padding: '4px 8px',
+    backgroundColor: '#f7fafc',
+    color: '#718096',
+    padding: '6px 12px',
     borderRadius: '12px',
-    fontSize: '0.75rem',
+    fontSize: '0.8rem',
+    fontFamily: 'inherit',
+    fontWeight: '500',
   },
   footer: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 'auto',
+    paddingTop: '16px',
   },
   agentInfo: {
     display: 'flex',
@@ -581,58 +739,69 @@ const styles = {
     gap: '12px',
   },
   agentAvatar: {
-    width: '40px',
-    height: '40px',
+    width: '44px',
+    height: '44px',
     borderRadius: '50%',
     backgroundColor: '#667eea',
     color: 'white',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontWeight: 'bold',
-    fontSize: '1rem',
+    fontWeight: '600',
+    fontSize: '1.1rem',
+    fontFamily: 'inherit',
   },
   agentDetails: {
-    
+    display: 'flex',
+    flexDirection: 'column',
   },
   agentName: {
-    color: 'white',
-    fontSize: '0.9rem',
+    color: '#2d3748',
+    fontSize: '0.95rem',
     fontWeight: '600',
+    fontFamily: 'inherit',
   },
   agentCompany: {
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontSize: '0.75rem',
+    color: '#718096',
+    fontSize: '0.8rem',
+    fontFamily: 'inherit',
+    fontWeight: '500',
+  },
+  actionButtons: {
+    display: 'flex',
+    gap: '12px',
+    alignItems: 'center',
   },
   ctaButton: {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: '10px',
     backgroundColor: '#667eea',
     color: 'white',
     padding: '12px 20px',
-    borderRadius: '16px',
+    borderRadius: '12px',
     textDecoration: 'none',
     fontSize: '0.9rem',
     fontWeight: '600',
     transition: 'all 0.3s ease',
-    border: '1px solid rgba(102, 126, 234, 0.3)',
+    fontFamily: 'inherit',
+    boxShadow: '0 2px 8px rgba(102, 126, 234, 0.3)',
   },
   ctaArrow: {
     fontSize: '1rem',
     transition: 'transform 0.3s ease',
+    fontFamily: 'inherit',
   },
   statusIndicator: {
     position: 'absolute',
-    top: '16px',
-    right: '16px',
+    top: '20px',
+    right: '20px',
     display: 'flex',
     alignItems: 'center',
-    gap: '6px',
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    padding: '6px 12px',
+    gap: '8px',
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    padding: '8px 16px',
     borderRadius: '20px',
-    backdropFilter: 'blur(10px)',
     border: '1px solid rgba(255,255,255,0.1)',
   },
   statusDot: {
@@ -642,8 +811,9 @@ const styles = {
   },
   statusText: {
     color: 'white',
-    fontSize: '0.75rem',
-    fontWeight: '500',
+    fontSize: '0.8rem',
+    fontWeight: '600',
+    fontFamily: 'inherit',
   },
   hoverBorder: {
     position: 'absolute',
@@ -651,11 +821,87 @@ const styles = {
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: '24px',
+    borderRadius: '20px',
     border: '2px solid #667eea',
     pointerEvents: 'none',
     transition: 'opacity 0.3s ease',
   },
-}
+  // Modal Styles
+  modalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+    padding: '20px',
+  },
+  modal: {
+    backgroundColor: 'white',
+    padding: '32px',
+    borderRadius: '20px',
+    boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
+    maxWidth: '400px',
+    width: '100%',
+    textAlign: 'center',
+  },
+  modalIcon: {
+    fontSize: '3rem',
+    marginBottom: '16px',
+  },
+  modalTitle: {
+    fontSize: '1.5rem',
+    fontWeight: '700',
+    color: '#2d3748',
+    margin: '0 0 16px 0',
+    fontFamily: 'inherit',
+  },
+  modalText: {
+    color: '#718096',
+    fontSize: '1rem',
+    lineHeight: '1.5',
+    margin: '0 0 24px 0',
+    fontFamily: 'inherit',
+  },
+  modalActions: {
+    display: 'flex',
+    gap: '12px',
+    justifyContent: 'center',
+  },
+  confirmDeleteButton: {
+    backgroundColor: '#e74c3c',
+    color: 'white',
+    border: 'none',
+    padding: '12px 24px',
+    borderRadius: '12px',
+    fontSize: '1rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    transition: 'all 0.3s ease',
+    flex: 1,
+  },
+  modalCancelButton: {
+    backgroundColor: '#718096',
+    color: 'white',
+    border: 'none',
+    padding: '12px 24px',
+    borderRadius: '12px',
+    fontSize: '1rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    transition: 'all 0.3s ease',
+    flex: 1,
+  },
+  buttonDisabled: {
+    backgroundColor: '#bdc3c7',
+    cursor: 'not-allowed',
+  },
+};
 
-export default PropertyCard
+export default PropertyCard;

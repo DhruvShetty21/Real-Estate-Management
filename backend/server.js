@@ -30,12 +30,14 @@ const app = express();
 // Enhanced CORS configuration
 app.use(cors({
   origin: 'http://localhost:3000', // Your React app URL
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
 // Middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+app.use(express.json({ limit: '10mb' })); // Increased for image uploads
+app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
 // Request logging middleware
 app.use((req, res, next) => {
@@ -43,11 +45,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// Add this to server.js after the middleware section
 // Serve static files
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-
 
 // Make sure uploads directory exists
 const createUploadsDirectories = () => {
@@ -76,7 +75,7 @@ createUploadsDirectories();
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/properties', require('./routes/propertyRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
-app.use('/api/messages', require('./routes/messageRoutes')); // Add message routes
+app.use('/api/messages', require('./routes/messageRoutes'));
 
 // Basic route
 app.get('/', (req, res) => {
@@ -84,7 +83,17 @@ app.get('/', (req, res) => {
     success: true,
     message: 'Real Estate API is running!',
     version: '1.0.0',
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
+    endpoints: {
+      properties: {
+        getAll: 'GET /api/properties',
+        getSingle: 'GET /api/properties/:id',
+        create: 'POST /api/properties',
+        update: 'PUT /api/properties/:id',
+        delete: 'DELETE /api/properties/:id',
+        myProperties: 'GET /api/properties/my-properties'
+      }
+    }
   });
 });
 
@@ -95,7 +104,9 @@ app.get('/api/health', (req, res) => {
     success: true,
     message: 'Server is healthy',
     database: mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected',
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    memory: process.memoryUsage()
   });
 });
 
@@ -106,7 +117,15 @@ app.use(errorHandler);
 app.use('*', (req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route ${req.originalUrl} not found`
+    message: `Route ${req.originalUrl} not found`,
+    availableEndpoints: [
+      'GET    /api/properties',
+      'GET    /api/properties/:id',
+      'POST   /api/properties',
+      'PUT    /api/properties/:id',
+      'DELETE /api/properties/:id',
+      'GET    /api/properties/my-properties'
+    ]
   });
 });
 
@@ -122,4 +141,6 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   console.log(`📊 Health check available at: http://localhost:${PORT}/api/health`);
+  console.log(`🏠 Property deletion endpoint: DELETE http://localhost:${PORT}/api/properties/:id`);
+  console.log(`🔑 Authentication required for: POST, PUT, DELETE operations`);
 });

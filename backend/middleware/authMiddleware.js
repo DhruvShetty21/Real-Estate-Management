@@ -10,46 +10,38 @@ exports.protect = async (req, res, next) => {
     }
 
     if (!token) {
-      return res.status(401).json({ 
+      return res.status(401).json({
         success: false,
-        message: 'Not authorized, no token provided' 
+        message: 'Not authorized to access this route'
       });
     }
 
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
-      
-      if (!req.user) {
-        return res.status(401).json({ 
-          success: false,
-          message: 'User not found' 
-        });
-      }
-      
+      req.user = await User.findById(decoded.id);
       next();
-    } catch (jwtError) {
-      return res.status(401).json({ 
+    } catch (error) {
+      return res.status(401).json({
         success: false,
-        message: 'Not authorized, token failed' 
+        message: 'Not authorized to access this route'
       });
     }
   } catch (error) {
-    res.status(500).json({ 
+    console.error('Auth middleware error:', error);
+    res.status(500).json({
       success: false,
-      message: 'Server error in authentication' 
+      message: 'Server error in authentication'
     });
   }
 };
 
-// Optional: Middleware to check if user is an agent
 exports.requireAgent = (req, res, next) => {
   if (req.user && req.user.role === 'agent') {
     next();
   } else {
-    res.status(403).json({ 
+    res.status(403).json({
       success: false,
-      message: 'Access denied. Agent role required.' 
+      message: 'Access denied. Agent role required.'
     });
   }
 };
