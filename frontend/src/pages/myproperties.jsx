@@ -164,4 +164,4 @@ const MyProperties = () => {
   )
 }
 
-export default MyProperties
+export default MyProperties;
