@@ -92,22 +92,27 @@ const Dashboard = () => {
         setUnreadCount(unreadRes.data.data?.count || 0)
       } else {
         // For regular users, fetch sent messages and their appointments
-        const [messagesRes, appointmentsRes] = await Promise.all([
+        const [messagesRes, appointmentsRes, unreadRes] = await Promise.all([
           axios.get('http://localhost:5000/api/messages/sent?limit=10', {
             headers: { Authorization: `Bearer ${token}` }
           }).catch(() => ({ data: { data: [] } })),
           axios.get('http://localhost:5000/api/appointments/client?limit=10', {
             headers: { Authorization: `Bearer ${token}` }
-          }).catch(() => ({ data: { data: [] } }))
+          }).catch(() => ({ data: { data: [] } })),
+          axios.get('http://localhost:5000/api/messages/unread/count', {
+            headers: { Authorization: `Bearer ${token}` }
+          }).catch(() => ({ data: { data: { count: 0 } } }))
         ])
 
         setMessages(messagesRes.data.data || [])
         setAppointments(appointmentsRes.data.data || [])
+        setUnreadCount(unreadRes.data.data?.count || 0)
       }
     } catch (error) {
       console.error('Error fetching messages and appointments:', error)
       setMessages([])
       setAppointments([])
+      setUnreadCount(0)
     }
   }
 
@@ -115,6 +120,10 @@ const Dashboard = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     navigate('/')
+  }
+
+  const handleEditProfile = () => {
+    navigate('/edit-profile')
   }
 
   const formatDate = (dateString) => {
@@ -158,7 +167,38 @@ const Dashboard = () => {
   const refreshData = async () => {
     const token = localStorage.getItem('token')
     if (token && user) {
-      await fetchMessagesAndAppointments(token, user)
+      setLoading(true)
+      await Promise.all([
+        fetchUserProperties(token, user),
+        fetchMessagesAndAppointments(token, user)
+      ])
+      setLoading(false)
+    }
+  }
+
+  const handleMarkAsRead = async (messageId) => {
+    try {
+      const token = localStorage.getItem('token')
+      await axios.put(`http://localhost:5000/api/messages/${messageId}/status`, 
+        { status: 'read' },
+        { headers: { Authorization: `Bearer ${token}` }}
+      )
+      refreshData()
+    } catch (error) {
+      console.error('Error marking message as read:', error)
+    }
+  }
+
+  const handleConfirmAppointment = async (appointmentId) => {
+    try {
+      const token = localStorage.getItem('token')
+      await axios.put(`http://localhost:5000/api/appointments/${appointmentId}`, 
+        { status: 'confirmed' },
+        { headers: { Authorization: `Bearer ${token}` }}
+      )
+      refreshData()
+    } catch (error) {
+      console.error('Error confirming appointment:', error)
     }
   }
 
@@ -229,7 +269,10 @@ const Dashboard = () => {
               <p><strong>Name:</strong> {user.name}</p>
               <p><strong>Email:</strong> {user.email}</p>
               <p><strong>Role:</strong> <span style={styles.roleBadge}>{user.role}</span></p>
-              <button style={styles.editButton}>Edit Profile</button>
+              {user.phone && <p><strong>Phone:</strong> {user.phone}</p>}
+              <button onClick={handleEditProfile} style={styles.editButton}>
+                Edit Profile
+              </button>
             </div>
           </div>
 
@@ -271,9 +314,9 @@ const Dashboard = () => {
                     <p style={styles.statLabel}>Inquiries Sent</p>
                   </div>
                   <div style={styles.statCard}>
-                    <h3>Favorite Properties</h3>
-                    <p style={styles.statNumber}>{favoriteProperties.length}</p>
-                    <p style={styles.statLabel}>Saved Properties</p>
+                    <h3>Unread Messages</h3>
+                    <p style={styles.statNumber}>{unreadCount}</p>
+                    <p style={styles.statLabel}>New Responses</p>
                   </div>
                 </>
               )}
@@ -322,7 +365,7 @@ const Dashboard = () => {
                       <strong style={styles.messageSubject}>
                         {message.subject}
                       </strong>
-                      {user.role === 'agent' && getStatusBadge(message.status, 'message')}
+                      {getStatusBadge(message.status, 'message')}
                     </div>
                     <p style={styles.messagePreview}>
                       {message.message.substring(0, 100)}...
@@ -475,7 +518,7 @@ const Dashboard = () => {
                     <strong style={styles.messageSubject}>
                       {message.subject}
                     </strong>
-                    {user.role === 'agent' && getStatusBadge(message.status, 'message')}
+                    {getStatusBadge(message.status, 'message')}
                   </div>
                   <p style={styles.messageContent}>
                     {message.message}
@@ -495,7 +538,10 @@ const Dashboard = () => {
                       View Property
                     </Link>
                     {user.role === 'agent' && message.status === 'unread' && (
-                      <button style={styles.markReadButton}>
+                      <button 
+                        onClick={() => handleMarkAsRead(message._id)}
+                        style={styles.markReadButton}
+                      >
                         Mark as Read
                       </button>
                     )}
@@ -551,7 +597,10 @@ const Dashboard = () => {
                       View Property
                     </Link>
                     {appointment.status === 'pending' && user.role === 'agent' && (
-                      <button style={styles.confirmButton}>
+                      <button 
+                        onClick={() => handleConfirmAppointment(appointment._id)}
+                        style={styles.confirmButton}
+                      >
                         Confirm Appointment
                       </button>
                     )}

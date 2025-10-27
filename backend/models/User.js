@@ -29,7 +29,8 @@ const UserSchema = new mongoose.Schema({
   },
   phone: {
     type: String,
-    trim: true
+    trim: true,
+    default: ''
   },
   createdAt: { 
     type: Date, 

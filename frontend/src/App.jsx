@@ -10,6 +10,7 @@ import PropertyDetails from './pages/PropertyDetails'
 import AddProperty from './pages/AddProperty'
 import MortgageCalculator from './pages/MortgageCalculator'
 import Messages from './pages/Messages'
+import EditProfile from './pages/editprofile'
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/edit-profile" element={<EditProfile />} />
           <Route path="/properties" element={<PropertyList />} />
           <Route path="/properties/:id" element={<PropertyDetails />} />
           <Route path="/add-property" element={<AddProperty />} />

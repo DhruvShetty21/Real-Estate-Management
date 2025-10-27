@@ -26,11 +26,11 @@ router.get('/me', protect, async (req, res) => {
 // @access  Private
 router.put('/me', protect, async (req, res) => {
   try {
-    const { name, email } = req.body;
+    const { name, email, phone } = req.body;
     
     const user = await User.findByIdAndUpdate(
       req.user.id,
-      { name, email },
+      { name, email, phone },
       { new: true, runValidators: true }
     ).select('-password');
 
