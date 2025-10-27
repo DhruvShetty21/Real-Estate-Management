@@ -32,16 +32,25 @@ app.use(cors({
   origin: 'http://localhost:3000', // Your React app URL
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
 // Middleware
 app.use(express.json({ limit: '10mb' })); // Increased for image uploads
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
-// Request logging middleware
+// Enhanced Request logging middleware
 app.use((req, res, next) => {
-  console.log(`${req.method} ${req.path} - ${new Date().toISOString()}`);
+  console.log(`=== ${req.method} ${req.path} ===`);
+  console.log('Headers:', {
+    authorization: req.headers.authorization ? 'Present' : 'Missing',
+    'content-type': req.headers['content-type'],
+    origin: req.headers.origin
+  });
+  console.log('Body:', req.body);
+  console.log('Query:', req.query);
+  console.log('Timestamp:', new Date().toISOString());
+  console.log('========================');
   next();
 });
 
@@ -92,6 +101,11 @@ app.get('/', (req, res) => {
         update: 'PUT /api/properties/:id',
         delete: 'DELETE /api/properties/:id',
         myProperties: 'GET /api/properties/my-properties'
+      },
+      auth: {
+        register: 'POST /api/auth/register',
+        login: 'POST /api/auth/login',
+        profile: 'GET /api/auth/profile'
       }
     }
   });
@@ -142,5 +156,6 @@ app.listen(PORT, () => {
   console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   console.log(`📊 Health check available at: http://localhost:${PORT}/api/health`);
   console.log(`🏠 Property deletion endpoint: DELETE http://localhost:${PORT}/api/properties/:id`);
-  console.log(`🔑 Authentication required for: POST, PUT, DELETE operations`);
+  console.log(`🔐 Authentication required for: POST, PUT, DELETE operations`);
+  console.log(`👤 Agent role required for property management`);
 });

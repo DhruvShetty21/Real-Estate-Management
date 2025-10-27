@@ -6,6 +6,7 @@ const PropertyList = () => {
   const [properties, setProperties] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deleteLoading, setDeleteLoading] = useState(false)
 
   const [filters, setFilters] = useState({
     minPrice: '',
@@ -16,6 +17,11 @@ const PropertyList = () => {
     bathrooms: ''
   })
 
+  // Get token from localStorage
+  const getAuthToken = () => {
+    return localStorage.getItem('token') || localStorage.getItem('authToken') || localStorage.getItem('userToken')
+  }
+
   useEffect(() => {
     fetchProperties()
   }, [])
@@ -23,7 +29,15 @@ const PropertyList = () => {
   const fetchProperties = async () => {
     try {
       setLoading(true)
-      const response = await axios.get('http://localhost:5000/api/properties')
+      const token = getAuthToken()
+      const config = token ? {
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      } : {}
+
+      const response = await axios.get('http://localhost:5000/api/properties', config)
       
       // Handle both response formats
       if (response.data.data) {
@@ -39,6 +53,78 @@ const PropertyList = () => {
       setProperties([])
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Delete function with Authorization header
+  const handleDeleteProperty = async (propertyId) => {
+    if (!propertyId) {
+      console.error('No property ID provided for deletion')
+      setError('Invalid property ID')
+      return
+    }
+
+    // Check if user is logged in
+    const token = getAuthToken()
+    if (!token) {
+      setError('You need to be logged in to delete properties')
+      alert('Please log in to delete properties')
+      return
+    }
+
+    if (!window.confirm('Are you sure you want to delete this property? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      setDeleteLoading(true)
+      console.log('Deleting property with ID:', propertyId)
+
+      const config = {
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      }
+
+      const response = await axios.delete(`http://localhost:5000/api/properties/${propertyId}`, config)
+      
+      if (response.status === 200 || response.status === 204) {
+        // Remove the deleted property from the state
+        setProperties(prevProperties => 
+          prevProperties.filter(property => property._id !== propertyId)
+        )
+        console.log('Property deleted successfully')
+        
+        // Show success message
+        setError('')
+        alert('Property deleted successfully!')
+      } else {
+        throw new Error('Failed to delete property')
+      }
+    } catch (error) {
+      console.error('Error deleting property:', error)
+      
+      let errorMessage = 'Failed to delete property. Please try again.'
+      
+      if (error.response?.status === 401) {
+        errorMessage = 'Unauthorized: Please log in again.'
+        // Clear invalid token
+        localStorage.removeItem('token')
+        localStorage.removeItem('authToken')
+        localStorage.removeItem('userToken')
+      } else if (error.response?.status === 403) {
+        errorMessage = 'Forbidden: You do not have permission to delete this property.'
+      } else if (error.response?.data?.message) {
+        errorMessage = error.response.data.message
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      setError(errorMessage)
+      alert(errorMessage)
+    } finally {
+      setDeleteLoading(false)
     }
   }
 
@@ -58,7 +144,15 @@ const PropertyList = () => {
         if (value) queryParams.append(key, value)
       })
 
-      const response = await axios.get(`http://localhost:5000/api/properties?${queryParams}`)
+      const token = getAuthToken()
+      const config = token ? {
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      } : {}
+
+      const response = await axios.get(`http://localhost:5000/api/properties?${queryParams}`, config)
       
       if (response.data.data) {
         setProperties(response.data.data)
@@ -87,6 +181,9 @@ const PropertyList = () => {
     fetchProperties()
   }
 
+  // Check if user is logged in
+  const isLoggedIn = !!getAuthToken()
+
   if (loading) {
     return (
       <div style={styles.loading}>
@@ -102,6 +199,12 @@ const PropertyList = () => {
       {error && (
         <div style={styles.error}>
           {error}
+        </div>
+      )}
+
+      {!isLoggedIn && (
+        <div style={styles.warning}>
+          ⚠️ Log in to manage properties (edit/delete)
         </div>
       )}
       
@@ -203,10 +306,17 @@ const PropertyList = () => {
         <>
           <div style={styles.resultsInfo}>
             Found {properties.length} propert{properties.length === 1 ? 'y' : 'ies'}
+            {isLoggedIn && ' - You can manage these properties'}
           </div>
           <div style={styles.propertyGrid}>
             {properties.map(property => (
-              <PropertyCard key={property._id || property.id} property={property} />
+              <PropertyCard 
+                key={property._id || property.id} 
+                property={property}
+                showDeleteButton={isLoggedIn} // Only show delete button if user is logged in
+                onDelete={handleDeleteProperty}
+                deleteLoading={deleteLoading}
+              />
             ))}
           </div>
         </>
@@ -222,6 +332,8 @@ const PropertyList = () => {
     </div>
   )
 }
+
+// ... keep your existing styles the same ...
 
 const styles = {
   container: {
