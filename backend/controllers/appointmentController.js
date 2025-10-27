@@ -3,6 +3,11 @@ const Message = require('../models/Message');
 const Property = require('../models/Property');
 const User = require('../models/User');
 
+const Appointment = require('../models/Appointment');
+const Message = require('../models/Message');
+const Property = require('../models/Property');
+const User = require('../models/User');
+
 // @desc    Create appointment
 // @route   POST /api/appointments
 // @access  Private
@@ -64,18 +69,20 @@ exports.createAppointment = async (req, res) => {
       location: location || property.location.address
     });
 
-    // Create related message
+    // Create related message with proper formatting
     const message = await Message.create({
       property: propertyId,
       sender: req.user.id,
       receiver: agentId,
       type: 'appointment',
       subject: `Tour Appointment Request - ${property.title}`,
-      message: `I would like to schedule a ${type || 'in_person'} tour for ${property.title}. ${notes ? `Notes: ${notes}` : ''}`,
+      message: `I would like to schedule a ${type || 'in_person'} tour for ${property.title} on ${new Date(date).toLocaleDateString()} at ${time}. ${notes ? `Notes: ${notes}` : ''}`,
       phone: req.user.phone,
       preferredDate: new Date(date),
       preferredTime: time,
-      relatedAppointment: appointment._id
+      relatedAppointment: appointment._id,
+      status: 'unread',
+      priority: 'high'
     });
 
     const populatedAppointment = await Appointment.findById(appointment._id)
@@ -83,10 +90,19 @@ exports.createAppointment = async (req, res) => {
       .populate('client', 'name email phone')
       .populate('agent', 'name email phone');
 
+    // Populate the message as well
+    const populatedMessage = await Message.findById(message._id)
+      .populate('property', 'title price location images')
+      .populate('sender', 'name email phone')
+      .populate('receiver', 'name email phone');
+
     res.status(201).json({
       success: true,
       message: 'Appointment scheduled successfully',
-      data: populatedAppointment
+      data: {
+        appointment: populatedAppointment,
+        message: populatedMessage
+      }
     });
 
   } catch (error) {
@@ -98,6 +114,9 @@ exports.createAppointment = async (req, res) => {
     });
   }
 };
+
+// ... rest of the appointmentController.js remains the same ...
+// (getMyAppointments, getAgentAppointments, getClientAppointments, getAppointmentById, updateAppointment, cancelAppointment)
 
 // @desc    Get user's appointments
 // @route   GET /api/appointments

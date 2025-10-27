@@ -18,21 +18,24 @@ const PropertyCard = ({ property }) => {
   const propertyType = property.type?.charAt(0).toUpperCase() + property.type?.slice(1) || 'Luxury Home'
 
   // Enhanced image handling function
-  const getImageUrl = (image) => {
-    if (!image) return '/placeholder-property.jpg';
-    
-    if (typeof image === 'string') {
-      return image.startsWith('http') ? image : 
-             image.startsWith('/') ? image : `/${image}`;
-    }
-    
-    if (image.url) {
-      return image.url.startsWith('http') ? image.url : 
-             image.url.startsWith('/') ? image.url : `/${image.url}`;
-    }
-    
-    return '/placeholder-property.jpg';
-  };
+  // In your PropertyCard.jsx, update the getImageUrl function:
+
+const getImageUrl = (image) => {
+  if (!image) return '/placeholder-property.jpg';
+  
+  if (typeof image === 'string') {
+    return image;
+  }
+  
+  if (image.url) {
+    // Firebase URLs are already full URLs, no need to modify
+    return image.url;
+  }
+  
+  return '/placeholder-property.jpg';
+};
+
+// The rest of the PropertyCard component remains the same
 
   // Get images array with proper URL handling
   const images = property.images || [];

@@ -21,7 +21,11 @@ const PropertySchema = new mongoose.Schema({
       required: [true, 'City is required'] 
     },
     state: String,
-    zipCode: String
+    zipCode: String,
+    coordinates: {
+      lat: Number,
+      lng: Number
+    }
   },
   type: { 
     type: String, 
@@ -42,8 +46,18 @@ const PropertySchema = new mongoose.Schema({
   yearBuilt: Number,
   amenities: [String],
   images: [{
-    url: String,
-    caption: String,
+    url: {
+      type: String,
+      required: true
+    },
+    firebasePath: {
+      type: String,
+      required: true
+    },
+    caption: {
+      type: String,
+      default: ''
+    },
     isPrimary: {
       type: Boolean,
       default: false
@@ -51,7 +65,9 @@ const PropertySchema = new mongoose.Schema({
     uploadedAt: {
       type: Date,
       default: Date.now
-    }
+    },
+    size: Number,
+    fileName: String
   }],
   listedBy: { 
     type: mongoose.Schema.Types.ObjectId, 
@@ -61,6 +77,15 @@ const PropertySchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true
+  },
+  status: {
+    type: String,
+    enum: ['available', 'pending', 'sold', 'rented'],
+    default: 'available'
+  },
+  featured: {
+    type: Boolean,
+    default: false
   },
   createdAt: { 
     type: Date, 
@@ -77,5 +102,12 @@ PropertySchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();
 });
+
+// Index for better performance
+PropertySchema.index({ listedBy: 1 });
+PropertySchema.index({ 'location.city': 1 });
+PropertySchema.index({ price: 1 });
+PropertySchema.index({ type: 1 });
+PropertySchema.index({ isActive: 1 });
 
 module.exports = mongoose.model('Property', PropertySchema);

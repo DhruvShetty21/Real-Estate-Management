@@ -4,6 +4,7 @@ const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorMiddleware');
 const path = require('path');
+const fs = require('fs');
 
 // Load env vars first
 dotenv.config();
@@ -45,6 +46,31 @@ app.use((req, res, next) => {
 // Add this to server.js after the middleware section
 // Serve static files
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+
+
+// Make sure uploads directory exists
+const createUploadsDirectories = () => {
+  const uploadsDir = path.join(__dirname, 'uploads');
+  const propertiesDir = path.join(uploadsDir, 'properties');
+  const messagesDir = path.join(uploadsDir, 'messages');
+
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    console.log('Created uploads directory');
+  }
+  if (!fs.existsSync(propertiesDir)) {
+    fs.mkdirSync(propertiesDir, { recursive: true });
+    console.log('Created properties upload directory');
+  }
+  if (!fs.existsSync(messagesDir)) {
+    fs.mkdirSync(messagesDir, { recursive: true });
+    console.log('Created messages upload directory');
+  }
+};
+
+// Call this function when your server starts
+createUploadsDirectories();
 
 // Routes
 app.use('/api/auth', require('./routes/authRoutes'));

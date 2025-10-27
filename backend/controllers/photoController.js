@@ -1,58 +1,41 @@
 const Property = require('../models/Property');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
+const { adminStorage } = require('../config/firebaseConfig');
 
-// Configure multer for file uploads
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    const uploadDir = 'uploads/properties/';
-    // Create directory if it doesn't exist
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    // Generate unique filename
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'property-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-// File filter
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith('image/')) {
-    cb(null, true);
-  } else {
-    cb(new Error('Only image files are allowed!'), false);
-  }
-};
-
+// Configure multer for memory storage (no local files)
+const storage = multer.memoryStorage();
 const upload = multer({
   storage: storage,
-  fileFilter: fileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024 // 5MB limit
+    fileSize: 10 * 1024 * 1024 // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed!'), false);
+    }
   }
 });
 
-// @desc    Upload property photos
+// @desc    Upload property photos to Firebase
 // @route   POST /api/properties/:id/photos
 // @access  Private (Agent only)
 exports.uploadPhotos = [
   upload.array('photos', 10), // Max 10 photos
   async (req, res) => {
     try {
-      const property = await Property.findById(req.params.id);
+      console.log('Firebase upload started...');
+      
+      if (!req.files || req.files.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'No files uploaded'
+        });
+      }
 
+      const property = await Property.findById(req.params.id);
       if (!property) {
-        // Clean up uploaded files if property not found
-        if (req.files) {
-          req.files.forEach(file => {
-            fs.unlinkSync(file.path);
-          });
-        }
         return res.status(404).json({
           success: false,
           message: 'Property not found'
@@ -61,52 +44,89 @@ exports.uploadPhotos = [
 
       // Check if user owns the property
       if (property.listedBy.toString() !== req.user.id) {
-        // Clean up uploaded files if not authorized
-        if (req.files) {
-          req.files.forEach(file => {
-            fs.unlinkSync(file.path);
-          });
-        }
         return res.status(403).json({
           success: false,
           message: 'Not authorized to upload photos for this property'
         });
       }
 
-      // Process uploaded files
-      const newImages = req.files.map(file => ({
-        url: `/uploads/properties/${file.filename}`,
-        caption: req.body.captions ? req.body.captions[req.files.indexOf(file)] : '',
-        isPrimary: false
-      }));
+      const uploadedImages = [];
+      
+      // Upload each file to Firebase
+      for (const file of req.files) {
+        try {
+          const fileName = `properties/${property._id}/${Date.now()}-${file.originalname}`;
+          const bucket = adminStorage.bucket();
+          const fileUpload = bucket.file(fileName);
+
+          // Create a write stream to Firebase
+          const blobStream = fileUpload.createWriteStream({
+            metadata: {
+              contentType: file.mimetype,
+            },
+          });
+
+          // Handle stream events
+          await new Promise((resolve, reject) => {
+            blobStream.on('error', (error) => {
+              console.error('Firebase upload error:', error);
+              reject(error);
+            });
+
+            blobStream.on('finish', async () => {
+              try {
+                // Make the file publicly accessible
+                await fileUpload.makePublic();
+                
+                // Get public URL
+                const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
+                
+                uploadedImages.push({
+                  url: publicUrl,
+                  firebasePath: fileName,
+                  caption: req.body.captions ? req.body.captions[req.files.indexOf(file)] : '',
+                  isPrimary: property.images.length === 0 && uploadedImages.length === 0,
+                  uploadedAt: new Date(),
+                  size: file.size,
+                  fileName: file.originalname
+                });
+                
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            });
+
+            blobStream.end(file.buffer);
+          });
+        } catch (error) {
+          console.error('Error uploading single file:', error);
+          throw new Error(`Failed to upload ${file.originalname}: ${error.message}`);
+        }
+      }
 
       // Add new images to property
-      property.images.push(...newImages);
+      property.images.push(...uploadedImages);
       await property.save();
 
-      await property.populate('listedBy', 'name email phone role');
+      // Populate the updated property
+      const updatedProperty = await Property.findById(property._id)
+        .populate('listedBy', 'name email phone role');
+
+      console.log('Successfully uploaded', uploadedImages.length, 'images to Firebase');
 
       res.status(200).json({
         success: true,
-        message: 'Photos uploaded successfully',
-        data: property
+        message: 'Photos uploaded to Firebase successfully',
+        data: updatedProperty,
+        uploadedCount: uploadedImages.length
       });
 
     } catch (error) {
-      console.error('Upload photos error:', error);
-      
-      // Clean up uploaded files on error
-      if (req.files) {
-        req.files.forEach(file => {
-          if (fs.existsSync(file.path)) {
-            fs.unlinkSync(file.path);
-          }
-        });
-      }
-
+      console.error('Firebase upload photos error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error uploading photos',
+        message: 'Error uploading photos to Firebase',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
     }
@@ -136,23 +156,30 @@ exports.setPrimaryPhoto = async (req, res) => {
       });
     }
 
+    if (!property.images[photoIndex]) {
+      return res.status(404).json({
+        success: false,
+        message: 'Photo not found'
+      });
+    }
+
     // Reset all images to not primary
     property.images.forEach(image => {
       image.isPrimary = false;
     });
 
     // Set the selected image as primary
-    if (property.images[photoIndex]) {
-      property.images[photoIndex].isPrimary = true;
-    }
+    property.images[photoIndex].isPrimary = true;
 
     await property.save();
-    await property.populate('listedBy', 'name email phone role');
+
+    const updatedProperty = await Property.findById(property._id)
+      .populate('listedBy', 'name email phone role');
 
     res.json({
       success: true,
       message: 'Primary photo set successfully',
-      data: property
+      data: updatedProperty
     });
 
   } catch (error) {
@@ -165,7 +192,7 @@ exports.setPrimaryPhoto = async (req, res) => {
   }
 };
 
-// @desc    Delete property photo
+// @desc    Delete property photo from Firebase
 // @route   DELETE /api/properties/:id/photos/:photoIndex
 // @access  Private (Agent only)
 exports.deletePhoto = async (req, res) => {
@@ -195,22 +222,41 @@ exports.deletePhoto = async (req, res) => {
       });
     }
 
-    // Delete file from filesystem
-    const photoPath = path.join(__dirname, '..', property.images[photoIndex].url);
-    if (fs.existsSync(photoPath)) {
-      fs.unlinkSync(photoPath);
+    const imageToDelete = property.images[photoIndex];
+    const wasPrimary = imageToDelete.isPrimary;
+
+    // Delete from Firebase Storage
+    try {
+      const bucket = adminStorage.bucket();
+      const file = bucket.file(imageToDelete.firebasePath);
+      const [exists] = await file.exists();
+      
+      if (exists) {
+        await file.delete();
+        console.log('Deleted from Firebase:', imageToDelete.firebasePath);
+      }
+    } catch (firebaseError) {
+      console.error('Error deleting from Firebase:', firebaseError);
+      // Continue with database deletion even if Firebase deletion fails
     }
 
     // Remove from array
     property.images.splice(photoIndex, 1);
+
+    // If we deleted the primary image and there are other images, set a new primary
+    if (wasPrimary && property.images.length > 0) {
+      property.images[0].isPrimary = true;
+    }
+
     await property.save();
 
-    await property.populate('listedBy', 'name email phone role');
+    const updatedProperty = await Property.findById(property._id)
+      .populate('listedBy', 'name email phone role');
 
     res.json({
       success: true,
       message: 'Photo deleted successfully',
-      data: property
+      data: updatedProperty
     });
 
   } catch (error) {
@@ -219,6 +265,56 @@ exports.deletePhoto = async (req, res) => {
       success: false,
       message: 'Error deleting photo',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+};
+
+// @desc    Debug endpoint to check property images
+// @route   GET /api/properties/:id/images/debug
+// @access  Private
+exports.debugPropertyImages = async (req, res) => {
+  try {
+    const property = await Property.findById(req.params.id);
+    if (!property) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Property not found' 
+      });
+    }
+    
+    // Check Firebase storage accessibility
+    let firebaseAccessible = false;
+    try {
+      const bucket = adminStorage.bucket();
+      const [files] = await bucket.getFiles({
+        prefix: `properties/${property._id}/`,
+        maxResults: 1
+      });
+      firebaseAccessible = true;
+    } catch (firebaseError) {
+      console.error('Firebase access error:', firebaseError);
+      firebaseAccessible = false;
+    }
+    
+    res.json({
+      success: true,
+      propertyId: property._id,
+      imagesCount: property.images.length,
+      firebaseAccessible: firebaseAccessible,
+      images: property.images.map(img => ({
+        url: img.url,
+        firebasePath: img.firebasePath,
+        isPrimary: img.isPrimary,
+        caption: img.caption,
+        fileName: img.fileName,
+        size: img.size
+      }))
+    });
+  } catch (error) {
+    console.error('Debug images error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message 
     });
   }
 };

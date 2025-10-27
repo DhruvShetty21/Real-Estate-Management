@@ -11,8 +11,9 @@ const {
 const {
   uploadPhotos,
   setPrimaryPhoto,
-  deletePhoto
-} = require('../controllers/photoController');
+  deletePhoto,
+  debugPropertyImages
+} = require('../controllers/photoController'); // Changed to firebase controller
 const { protect, requireAgent } = require('../middleware/authMiddleware');
 
 // Public routes
@@ -26,9 +27,10 @@ router.post('/', requireAgent, createProperty);
 router.put('/:id', requireAgent, updateProperty);
 router.delete('/:id', requireAgent, deleteProperty);
 
-// Photo upload routes
+// Firebase Photo upload routes
 router.post('/:id/photos', requireAgent, uploadPhotos);
 router.put('/:id/photos/primary', requireAgent, setPrimaryPhoto);
 router.delete('/:id/photos/:photoIndex', requireAgent, deletePhoto);
+router.get('/:id/images/debug', protect, debugPropertyImages);
 
 module.exports = router;
