@@ -2,10 +2,14 @@ import React, { useState, useEffect } from 'react'
 import PropertyCard from '../components/PropertyCard'
 import axios from 'axios'
 
+
+
+
 const PropertyList = () => {
   const [properties, setProperties] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deleteLoading, setDeleteLoading] = useState(null)
 
   const [filters, setFilters] = useState({
     minPrice: '',
@@ -47,6 +51,38 @@ const PropertyList = () => {
       ...filters,
       [e.target.name]: e.target.value
     })
+  }
+
+  const handlePropertyDelete = async (propertyId) => {
+    console.log('DELETE: Starting deletion for:', propertyId);
+    
+    setDeleteLoading(propertyId)
+    try {
+      const token = localStorage.getItem('token')
+      
+      console.log('DELETE: Making API call...');
+      const response = await axios.delete(`http://localhost:5000/api/properties/${propertyId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+
+      console.log('DELETE: API Response:', response.data);
+
+      if (response.data.success) {
+        console.log('DELETE: Removing from UI...');
+        // Remove from state - this should make the card disappear
+        setProperties(prev => prev.filter(property => property._id !== propertyId))
+        console.log('DELETE: Success!');
+      } else {
+        throw new Error(response.data.message || 'Failed to delete property')
+      }
+    } catch (error) {
+      console.error('DELETE: Error:', error);
+      alert(error.response?.data?.message || 'Failed to delete property. Please try again.')
+    } finally {
+      setDeleteLoading(null)
+    }
   }
 
   const applyFilters = async () => {
@@ -206,7 +242,13 @@ const PropertyList = () => {
           </div>
           <div style={styles.propertyGrid}>
             {properties.map(property => (
-              <PropertyCard key={property._id || property.id} property={property} />
+              <PropertyCard 
+              key={property._id} 
+              property={property}
+              showDeleteButton={true}
+              onDelete={handlePropertyDelete}
+              deleteLoading={deleteLoading === property._id}
+            />
             ))}
           </div>
         </>
