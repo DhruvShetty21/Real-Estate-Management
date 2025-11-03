@@ -8,23 +8,29 @@ const {
   deleteProperty,
   getMyProperties
 } = require('../controllers/propertyController');
+const {
+  uploadPhotos,
+  setPrimaryPhoto,
+  deletePhoto,
+  debugPropertyImages
+} = require('../controllers/photoController'); // Changed to firebase controller
 const { protect, requireAgent } = require('../middleware/authMiddleware');
 
 // Public routes
 router.get('/', getAllProperties);
+router.get('/:id', getPropertyById);
 
-// ⚠️ IMPORTANT: Specific routes must come BEFORE parameter routes
-router.get('/my-properties', protect, getMyProperties); // This comes FIRST
-
-// Parameter routes (must come after specific routes)
-router.get('/:id', getPropertyById); // This comes AFTER
-
-// Protected routes (except delete)
+// Protected routes
 router.use(protect);
+router.get('/my/properties', getMyProperties);
 router.post('/', requireAgent, createProperty);
 router.put('/:id', requireAgent, updateProperty);
+router.delete('/:id', requireAgent, deleteProperty);
 
-// Make DELETE route public (remove authentication)
-router.delete('/:id', deleteProperty);
+// Firebase Photo upload routes
+router.post('/:id/photos', requireAgent, uploadPhotos);
+router.put('/:id/photos/primary', requireAgent, setPrimaryPhoto);
+router.delete('/:id/photos/:photoIndex', requireAgent, deletePhoto);
+router.get('/:id/images/debug', protect, debugPropertyImages);
 
 module.exports = router;
